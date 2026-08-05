@@ -20,8 +20,9 @@ class UploadResponse(BaseModel):
 class AnalyzeRequest(BaseModel):
     file_id: str
     requirements: str = Field(
-        default="",
-        description="Natural language design requirements, e.g. '3 bedrooms, open kitchen'",
+        ...,
+        min_length=1,
+        description="Natural language design requirements (required), e.g. '3 bedrooms, open kitchen'",
     )
     run_ocr: bool = True
     run_gnn: bool = True

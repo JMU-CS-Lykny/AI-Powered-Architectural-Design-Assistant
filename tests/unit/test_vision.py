@@ -5,6 +5,12 @@ from __future__ import annotations
 import cv2
 import numpy as np
 from app.vision.base import DetectorConfig
+from app.vision.detectors.amenities import (
+    CarDetector,
+    FurnitureDetector,
+    PoolDetector,
+    _match_keywords,
+)
 from app.vision.detectors.door import DoorDetector
 from app.vision.detectors.room import RoomDetector
 from app.vision.detectors.wall import WallDetector
@@ -47,3 +53,33 @@ def test_vision_factory_bundle():
     bundle = VisionFactory.create()
     assert bundle.room is not None
     assert bundle.ocr is not None
+
+
+def test_amenity_keywords_ignore_room_labels():
+    """Bedroom must not match furniture 'bed'; carpet must not match 'car'."""
+    assert not _match_keywords("Bedroom", ("bed", "sofa"))
+    assert not _match_keywords("Bedroom S: 214.20 ft²", ("bed",))
+    assert not _match_keywords("Living Room", ("sofa", "chair"))
+    assert not _match_keywords("Bath", ("spa",))
+    assert not _match_keywords("carpet", ("car",))
+    assert not _match_keywords("space", ("spa",))
+    assert _match_keywords("King Bed", ("bed",))
+    assert _match_keywords("Sofa", ("sofa",))
+    assert _match_keywords("Swimming Pool", ("pool", "swimming"))
+    assert _match_keywords("Car Parking", ("car", "parking"))
+
+
+def test_furniture_detector_ignores_mock_room_ocr():
+    img = _image()
+    ocr = MockOCR("mock")(img)
+    det = FurnitureDetector(DetectorConfig(model_name="heuristic_furniture_v1"), ocr_texts=ocr)
+    assert det(img) == []
+
+
+def test_car_pool_absent_on_plain_plan():
+    img = _image()
+    ocr = MockOCR("mock")(img)
+    cars = CarDetector(DetectorConfig(model_name="heuristic_car_v1"), ocr_texts=ocr)(img)
+    pools = PoolDetector(DetectorConfig(model_name="heuristic_pool_v1"), ocr_texts=ocr)(img)
+    assert cars == []
+    assert pools == []

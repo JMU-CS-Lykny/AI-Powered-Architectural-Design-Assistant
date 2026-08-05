@@ -1,0 +1,10 @@
+Status
+Pipeline:
+[OK] VisionAgent: rooms/walls/doors/windows/cars/furniture detected
+[OK] GraphAgent: scene graph built
+[OK] PlannerAgent: plan ready
+[OK] GeometryAgent: valid=True, overlaps=0
+[OK] ValidationAgent: is_valid=True
+[OK] ExportAgent: svg + dxf exported (SVG includes source plan underlay)
+
+Generate succeeded — Vision + Graph re-run (not skipped).

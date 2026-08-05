@@ -14,7 +14,11 @@ class GenerateRequest(BaseModel):
         ...,
         description="Design intent, e.g. 'Optimize this floor plan' or 'Add another bedroom'",
     )
-    requirements: str = ""
+    requirements: str = Field(
+        ...,
+        min_length=1,
+        description="Natural language design requirements (required), e.g. '3 bedrooms, 100m²'",
+    )
     use_agents: bool = True
 
 
@@ -27,3 +31,4 @@ class GenerateResponse(BaseModel):
     validation: dict[str, Any] | None = None
     agent_trace: list[dict[str, Any]] = Field(default_factory=list)
     export_ready: bool = False
+    parsed_requirements: dict[str, Any] | None = None

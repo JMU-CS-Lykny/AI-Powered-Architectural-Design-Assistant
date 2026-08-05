@@ -1,10 +1,35 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
+function formatApiError(text: string, statusText: string): string {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return statusText || "Request failed";
+  try {
+    const data = JSON.parse(trimmed) as { detail?: unknown; message?: unknown };
+    if (typeof data.detail === "string") return data.detail;
+    if (typeof data.message === "string") return data.message;
+    if (Array.isArray(data.detail)) {
+      return data.detail
+        .map((item) =>
+          typeof item === "object" && item && "msg" in item
+            ? String((item as { msg: unknown }).msg)
+            : JSON.stringify(item)
+        )
+        .join("; ");
+    }
+  } catch {
+    // not JSON
+  }
+  if (trimmed.startsWith("<!") || trimmed.includes("<html")) {
+    return statusText || "Request failed";
+  }
+  return trimmed.length > 280 ? `${trimmed.slice(0, 280)}…` : trimmed;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init);
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || res.statusText);
+    throw new Error(formatApiError(text, res.statusText));
   }
   return res.json() as Promise<T>;
 }
@@ -60,6 +85,17 @@ export type SceneGraph = {
   networkx_stats?: Record<string, unknown>;
 };
 
+export type ParsedRequirements = {
+  raw?: string;
+  bedroom_count?: number | null;
+  area_sqm?: number | null;
+  open_kitchen?: boolean;
+  improve_lighting?: boolean;
+  optimize_layout?: boolean;
+  add_bedroom?: boolean;
+  intents?: string[];
+};
+
 export type GenerateResponse = {
   job_id: string;
   prompt: string;
@@ -69,6 +105,7 @@ export type GenerateResponse = {
   validation: Record<string, unknown> | null;
   agent_trace: Array<{ agent: string; detail: string; status: string }>;
   export_ready: boolean;
+  parsed_requirements?: ParsedRequirements | null;
 };
 
 export type ExportResponse = {
@@ -84,12 +121,17 @@ export async function uploadImage(file: File): Promise<UploadResponse> {
   return request<UploadResponse>("/upload/image", { method: "POST", body });
 }
 
-export async function analyze(fileId: string, runAgents = true): Promise<AnalyzeResponse> {
+export async function analyze(
+  fileId: string,
+  runAgents = true,
+  requirements = ""
+): Promise<AnalyzeResponse> {
   return request<AnalyzeResponse>("/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       file_id: fileId,
+      requirements,
       run_ocr: true,
       run_gnn: true,
       run_agents: runAgents,
@@ -100,7 +142,8 @@ export async function analyze(fileId: string, runAgents = true): Promise<Analyze
 export async function generate(
   fileId: string,
   prompt: string,
-  sceneGraph?: SceneGraph | null
+  sceneGraph?: SceneGraph | null,
+  requirements = ""
 ): Promise<GenerateResponse> {
   return request<GenerateResponse>("/generate", {
     method: "POST",
@@ -108,6 +151,7 @@ export async function generate(
     body: JSON.stringify({
       file_id: fileId,
       prompt,
+      requirements,
       scene_graph: sceneGraph,
       use_agents: true,
     }),

@@ -9,6 +9,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from app.agents.status import STATUS_ERROR, STATUS_OK, STATUS_START, emit_step
 from app.agents.workflow import AgentWorkflow
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -108,44 +109,145 @@ class AnalyzePipeline:
     ) -> AnalyzeResponse:
         job_id = str(uuid.uuid4())
         messages: list[str] = []
+        agent_trace: list[dict[str, Any]] = []
+        emit_step(
+            "AnalyzePipeline",
+            STATUS_START,
+            f"file_id={file_id} run_agents={run_agents} requirements={requirements[:60]!r}",
+        )
 
         if run_agents:
-            state = await self.agents.run(
-                {
-                    "file_id": file_id,
-                    "image_path": str(image_path),
-                    "requirements": requirements,
-                    "prompt": requirements or "Optimize this floor plan",
-                }
+            try:
+                state = await self.agents.run(
+                    {
+                        "file_id": file_id,
+                        "image_path": str(image_path),
+                        "requirements": requirements,
+                        "prompt": requirements or "Optimize this floor plan",
+                    }
+                )
+                scene_graph = state.get("scene_graph")
+                rooms = _as_detections(state.get("rooms")) or _detections_from_scene_graph(
+                    scene_graph, "room"
+                )
+                walls = _as_detections(state.get("walls")) or _detections_from_scene_graph(
+                    scene_graph, "wall"
+                )
+                doors = _as_detections(state.get("doors")) or _detections_from_scene_graph(
+                    scene_graph, "door"
+                )
+                windows = _as_detections(state.get("windows")) or _detections_from_scene_graph(
+                    scene_graph, "window"
+                )
+                cars = _as_detections(state.get("cars")) or _detections_from_scene_graph(
+                    scene_graph, "car"
+                )
+                pools = _as_detections(state.get("pools")) or _detections_from_scene_graph(
+                    scene_graph, "pool"
+                )
+                furniture = _as_detections(state.get("furniture")) or _detections_from_scene_graph(
+                    scene_graph, "furniture"
+                )
+                failed = any(
+                    (t.get("status") == STATUS_ERROR) for t in (state.get("trace") or [])
+                )
+                emit_step(
+                    "AnalyzePipeline",
+                    STATUS_ERROR if failed else STATUS_OK,
+                    f"agent path done rooms={len(rooms)} cars={len(cars)} furniture={len(furniture)}",
+                )
+                return AnalyzeResponse(
+                    job_id=job_id,
+                    status=JobStatus.FAILED if failed else JobStatus.COMPLETED,
+                    file_id=file_id,
+                    rooms=rooms,
+                    walls=walls,
+                    doors=doors,
+                    windows=windows,
+                    cars=cars,
+                    pools=pools,
+                    furniture=furniture,
+                    ocr_texts=state.get("ocr_texts") or [],
+                    scene_graph=scene_graph,
+                    gnn_predictions=state.get("gnn_predictions"),
+                    agent_trace=state.get("trace") or [],
+                    messages=state.get("messages") or [],
+                )
+            except Exception as exc:  # noqa: BLE001
+                msg = emit_step("AnalyzePipeline", STATUS_ERROR, f"agent path failed: {exc}")
+                return AnalyzeResponse(
+                    job_id=job_id,
+                    status=JobStatus.FAILED,
+                    file_id=file_id,
+                    messages=[msg],
+                    agent_trace=[
+                        {"agent": "AnalyzePipeline", "detail": str(exc), "status": STATUS_ERROR}
+                    ],
+                )
+
+        try:
+            emit_step("Vision", STATUS_START, f"load {image_path}")
+            image = self._load_image(image_path)
+            rooms = self.vision.room(image)
+            walls = self.vision.wall(image)
+            doors = self.vision.door(image)
+            windows = self.vision.window(image)
+            msg = emit_step(
+                "Vision",
+                STATUS_OK,
+                f"rooms={len(rooms)} walls={len(walls)} doors={len(doors)} windows={len(windows)}",
             )
-            scene_graph = state.get("scene_graph")
-            rooms = _as_detections(state.get("rooms")) or _detections_from_scene_graph(
-                scene_graph, "room"
+            messages.append(msg)
+            agent_trace.append({"agent": "Vision", "detail": msg, "status": STATUS_OK})
+
+            ocr_texts: list[dict[str, Any]] = []
+            if run_ocr:
+                emit_step("OCR", STATUS_START, "extract labels")
+                ocr_texts = self.vision.ocr(image)
+                msg = emit_step("OCR", STATUS_OK, f"labels={len(ocr_texts)}")
+                messages.append(msg)
+                agent_trace.append({"agent": "OCR", "detail": msg, "status": STATUS_OK})
+
+            emit_step("Amenities", STATUS_START, "detect car/pool/furniture")
+            cars, pools, furniture = self._run_amenity_detectors(image, ocr_texts)
+            msg = emit_step(
+                "Amenities",
+                STATUS_OK,
+                f"cars={len(cars)} pools={len(pools)} furniture={len(furniture)}",
             )
-            walls = _as_detections(state.get("walls")) or _detections_from_scene_graph(
-                scene_graph, "wall"
+            messages.append(msg)
+            agent_trace.append({"agent": "Amenities", "detail": msg, "status": STATUS_OK})
+
+            emit_step("Graph", STATUS_START, "build scene graph")
+            g, schema = self.builder.build(
+                rooms=rooms,
+                walls=walls,
+                doors=doors,
+                windows=windows,
+                ocr_texts=ocr_texts,
+                file_id=file_id,
+                cars=cars,
+                pools=pools,
+                furniture=furniture,
             )
-            doors = _as_detections(state.get("doors")) or _detections_from_scene_graph(
-                scene_graph, "door"
+            msg = emit_step(
+                "Graph",
+                STATUS_OK,
+                f"nodes={g.number_of_nodes()} edges={g.number_of_edges()}",
             )
-            windows = _as_detections(state.get("windows")) or _detections_from_scene_graph(
-                scene_graph, "window"
-            )
-            cars = _as_detections(state.get("cars")) or _detections_from_scene_graph(
-                scene_graph, "car"
-            )
-            pools = _as_detections(state.get("pools")) or _detections_from_scene_graph(
-                scene_graph, "pool"
-            )
-            furniture = _as_detections(state.get("furniture")) or _detections_from_scene_graph(
-                scene_graph, "furniture"
-            )
-            logger.info(
-                "analyze_agent_counts",
-                cars=len(cars),
-                pools=len(pools),
-                furniture=len(furniture),
-            )
+            messages.append(msg)
+            agent_trace.append({"agent": "Graph", "detail": msg, "status": STATUS_OK})
+
+            gnn_predictions = None
+            if run_gnn:
+                emit_step("GNN", STATUS_START, "inference")
+                pyg = networkx_to_pyg(g)
+                gnn_predictions = self.gnn.predict(pyg)
+                msg = emit_step("GNN", STATUS_OK, "inference complete")
+                messages.append(msg)
+                agent_trace.append({"agent": "GNN", "detail": msg, "status": STATUS_OK})
+
+            emit_step("AnalyzePipeline", STATUS_OK, "direct path completed")
             return AnalyzeResponse(
                 job_id=job_id,
                 status=JobStatus.COMPLETED,
@@ -157,63 +259,22 @@ class AnalyzePipeline:
                 cars=cars,
                 pools=pools,
                 furniture=furniture,
-                ocr_texts=state.get("ocr_texts") or [],
-                scene_graph=scene_graph,
-                gnn_predictions=state.get("gnn_predictions"),
-                agent_trace=state.get("trace") or [],
-                messages=state.get("messages") or [],
+                ocr_texts=ocr_texts,
+                scene_graph=schema.model_dump(),
+                gnn_predictions=gnn_predictions,
+                agent_trace=agent_trace,
+                messages=messages,
             )
-
-        image = self._load_image(image_path)
-        rooms = self.vision.room(image)
-        walls = self.vision.wall(image)
-        doors = self.vision.door(image)
-        windows = self.vision.window(image)
-        messages.append("Vision detections complete.")
-
-        ocr_texts: list[dict[str, Any]] = []
-        if run_ocr:
-            ocr_texts = self.vision.ocr(image)
-            messages.append(f"OCR extracted {len(ocr_texts)} labels.")
-
-        cars, pools, furniture = self._run_amenity_detectors(image, ocr_texts)
-        messages.append(
-            f"Amenities: cars={len(cars)}, pools={len(pools)}, furniture={len(furniture)}."
-        )
-
-        g, schema = self.builder.build(
-            rooms=rooms,
-            walls=walls,
-            doors=doors,
-            windows=windows,
-            ocr_texts=ocr_texts,
-            file_id=file_id,
-            cars=cars,
-            pools=pools,
-            furniture=furniture,
-        )
-        messages.append("Scene graph constructed.")
-
-        gnn_predictions = None
-        if run_gnn:
-            pyg = networkx_to_pyg(g)
-            gnn_predictions = self.gnn.predict(pyg)
-            messages.append("GNN inference complete.")
-
-        return AnalyzeResponse(
-            job_id=job_id,
-            status=JobStatus.COMPLETED,
-            file_id=file_id,
-            rooms=rooms,
-            walls=walls,
-            doors=doors,
-            windows=windows,
-            cars=cars,
-            pools=pools,
-            furniture=furniture,
-            ocr_texts=ocr_texts,
-            scene_graph=schema.model_dump(),
-            gnn_predictions=gnn_predictions,
-            agent_trace=[],
-            messages=messages,
-        )
+        except Exception as exc:  # noqa: BLE001
+            msg = emit_step("AnalyzePipeline", STATUS_ERROR, f"direct path failed: {exc}")
+            messages.append(msg)
+            agent_trace.append(
+                {"agent": "AnalyzePipeline", "detail": str(exc), "status": STATUS_ERROR}
+            )
+            return AnalyzeResponse(
+                job_id=job_id,
+                status=JobStatus.FAILED,
+                file_id=file_id,
+                messages=messages,
+                agent_trace=agent_trace,
+            )

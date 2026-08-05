@@ -15,6 +15,31 @@ logger = get_logger(__name__)
 
 NODE_TYPES = ("room", "door", "window", "wall", "car", "pool", "furniture")
 
+# Only these OCR tokens may rename room nodes (never sofa/bed/car props).
+ROOM_OCR_VOCAB = (
+    "bedroom",
+    "living",
+    "lounge",
+    "kitchen",
+    "dining",
+    "toilet",
+    "bath",
+    "bathroom",
+    "wash",
+    "utility",
+    "lobby",
+    "parking",
+    "garage",
+    "balcony",
+    "garden",
+    "passage",
+    "corridor",
+    "study",
+    "void",
+    "wardrobe",
+    "stair",
+)
+
 
 class SceneGraphBuilder:
     """Convert detections → typed scene graph with spatial relations."""
@@ -81,19 +106,47 @@ class SceneGraphBuilder:
             )
 
     def _attach_ocr_labels(self, g: nx.Graph, ocr_texts: list[dict[str, Any]]) -> None:
+        """Attach room-name OCR to containing rooms (skip furniture/car tokens)."""
         room_nodes = [n for n, d in g.nodes(data=True) if d.get("type") == "room"]
         for ocr in ocr_texts:
+            text = str(ocr.get("text", "")).strip()
+            lower = text.lower()
+            if not text or not any(v in lower for v in ROOM_OCR_VOCAB):
+                continue
+            # Skip pure amenity words that are not rooms
+            if lower in {"sofa", "couch", "bed", "car", "table", "chair", "tv"}:
+                continue
             bbox = ocr.get("bbox", [0, 0, 0, 0])
+            if len(bbox) < 4:
+                continue
             ox = (bbox[0] + bbox[2]) / 2
             oy = (bbox[1] + bbox[3]) / 2
             best, best_d = None, float("inf")
             for nid in room_nodes:
+                rb = g.nodes[nid]["bbox"]
+                inside = rb["x1"] <= ox <= rb["x2"] and rb["y1"] <= oy <= rb["y2"]
                 d = float(np.hypot(g.nodes[nid]["cx"] - ox, g.nodes[nid]["cy"] - oy))
-                if d < best_d:
-                    best, best_d = nid, d
-            if best is not None:
-                g.nodes[best]["label"] = ocr.get("text", g.nodes[best]["label"])
-                g.nodes[best]["ocr_confidence"] = ocr.get("confidence", 0.0)
+                score = d * (0.25 if inside else 1.0)
+                max_d = max(rb["x2"] - rb["x1"], rb["y2"] - rb["y1"]) * 0.75
+                if not inside and d > max_d:
+                    continue
+                if score < best_d:
+                    best, best_d = nid, score
+            if best is None:
+                continue
+            prev = str(g.nodes[best].get("label", ""))
+            prev_conf = float(g.nodes[best].get("ocr_confidence", 0) or 0)
+            new_conf = float(ocr.get("confidence", 0) or 0)
+            # Prefer bedroom/kitchen/living over generic passage when already labeled
+            priority = ("bedroom", "kitchen", "living", "lounge", "dining", "toilet", "parking")
+            prev_pri = next((i for i, p in enumerate(priority) if p in prev.lower()), 99)
+            new_pri = next((i for i, p in enumerate(priority) if p in lower), 99)
+            if prev_pri < new_pri and prev_conf >= 0.5:
+                continue
+            if new_conf + 0.05 < prev_conf and prev_pri <= new_pri:
+                continue
+            g.nodes[best]["label"] = text.title() if text.isupper() else text
+            g.nodes[best]["ocr_confidence"] = new_conf
 
     def _bbox_distance(self, a: dict[str, Any], b: dict[str, Any]) -> float:
         ax1, ay1, ax2, ay2 = a["x1"], a["y1"], a["x2"], a["y2"]
@@ -111,20 +164,30 @@ class SceneGraphBuilder:
         )
 
     def _add_contains_edges(self, g: nx.Graph) -> None:
+        """Room contains openings/amenities. Walls are never containers."""
         rooms = [n for n, d in g.nodes(data=True) if d["type"] == "room"]
         children = [
             n
             for n, d in g.nodes(data=True)
-            if d["type"] in ("door", "window", "wall", "car", "pool", "furniture")
+            if d["type"] in ("door", "window", "car", "pool", "furniture")
         ]
         for room in rooms:
             rb = g.nodes[room]["bbox"]
             for child in children:
-                if (
-                    self._contains(rb, g.nodes[child]["bbox"])
-                    or self._bbox_distance(rb, g.nodes[child]["bbox"]) < self.connected_threshold
-                ):
-                    g.add_edge(room, child, relation="contains", weight=1.0)
+                cb = g.nodes[child]["bbox"]
+                # Strict containment, or very near for openings on the room boundary
+                near = self._bbox_distance(rb, cb) < self.connected_threshold
+                child_type = g.nodes[child]["type"]
+                if self._contains(rb, cb) or (near and child_type in ("door", "window")):
+                    # Store directed semantics even on undirected graph
+                    g.add_edge(
+                        room,
+                        child,
+                        relation="contains",
+                        weight=1.0,
+                        container=room,
+                        contained=child,
+                    )
 
     def _add_adjacent_edges(self, g: nx.Graph) -> None:
         rooms = [n for n, d in g.nodes(data=True) if d["type"] == "room"]
@@ -152,8 +215,9 @@ class SceneGraphBuilder:
                 g.add_edge(door, room, relation="connected", weight=1.0 / (1.0 + dist))
 
     def _add_distance_edges(self, g: nx.Graph) -> None:
-        """Dense distance edges among rooms for GNN message passing."""
+        """Sparse distance edges among nearby rooms for GNN message passing."""
         rooms = [n for n, d in g.nodes(data=True) if d["type"] == "room"]
+        max_dist = self.adjacency_threshold * 4
         for i, a in enumerate(rooms):
             for b in rooms[i + 1 :]:
                 if g.has_edge(a, b):
@@ -164,6 +228,8 @@ class SceneGraphBuilder:
                         g.nodes[a]["cy"] - g.nodes[b]["cy"],
                     )
                 )
+                if dist > max_dist:
+                    continue
                 g.add_edge(a, b, relation="distance", weight=1.0 / (1.0 + dist), distance=dist)
 
     def to_schema(self, g: nx.Graph, file_id: str = "") -> SceneGraphResponse:
@@ -182,16 +248,34 @@ class SceneGraphBuilder:
             )
             for nid, data in g.nodes(data=True)
         ]
-        edges = [
-            EdgeSchema(
-                source=u,
-                target=v,
-                relation=data.get("relation", "related"),
-                weight=float(data.get("weight", 1.0)),
-                attributes={k: v_ for k, v_ in data.items() if k not in ("relation", "weight")},
+        edges: list[EdgeSchema] = []
+        for u, v, data in g.edges(data=True):
+            relation = data.get("relation", "related")
+            source, target = u, v
+            # Normalize contains direction: container -> contained
+            if relation == "contains":
+                container = data.get("container")
+                contained = data.get("contained")
+                if container and contained:
+                    source, target = container, contained
+                else:
+                    # Fallback: room should be source
+                    ut, vt = g.nodes[u].get("type"), g.nodes[v].get("type")
+                    if vt == "room" and ut != "room":
+                        source, target = v, u
+            edges.append(
+                EdgeSchema(
+                    source=source,
+                    target=target,
+                    relation=relation,
+                    weight=float(data.get("weight", 1.0)),
+                    attributes={
+                        k: v_
+                        for k, v_ in data.items()
+                        if k not in ("relation", "weight", "container", "contained")
+                    },
+                )
             )
-            for u, v, data in g.edges(data=True)
-        ]
         return SceneGraphResponse(
             file_id=file_id,
             nodes=nodes,

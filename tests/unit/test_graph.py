@@ -30,6 +30,11 @@ def test_scene_graph_builder():
     assert g.number_of_nodes() >= 4
     assert schema.networkx_stats["num_nodes"] == g.number_of_nodes()
     assert any(e.relation for e in schema.edges)
+    contains = [e for e in schema.edges if e.relation == "contains"]
+    assert contains, "expected room→opening contains edges"
+    for edge in contains:
+        src = next(n for n in schema.nodes if n.id == edge.source)
+        assert src.type == "room"
 
 
 def test_networkx_to_pyg():

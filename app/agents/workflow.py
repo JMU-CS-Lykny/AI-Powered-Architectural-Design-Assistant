@@ -13,6 +13,7 @@ from app.agents.nodes import (
     vision_agent,
 )
 from app.agents.state import AgentState
+from app.agents.status import STATUS_ERROR, STATUS_OK, STATUS_START, emit_step
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -93,6 +94,11 @@ class AgentWorkflow:
             "trace": list(state.get("trace") or []),
             "status": "running",
         }
+        emit_step(
+            "Pipeline",
+            STATUS_START,
+            f"analyze file_id={state.get('file_id')} image={state.get('image_path')}",
+        )
 
         if self._graph is not None:
             try:
@@ -110,12 +116,16 @@ class AgentWorkflow:
                 ):
                     # Re-attach vision lists if LangGraph dropped them but graph has nodes
                     result = self._hydrate_from_scene_graph(result)
+                    emit_step("Pipeline", STATUS_OK, "analyze via LangGraph completed")
                     return result  # type: ignore[return-value]
                 logger.warning("langgraph_incomplete_state_using_fallback")
+                emit_step("Pipeline", "warn", "LangGraph incomplete — using Python fallback")
             except Exception as exc:  # noqa: BLE001
                 logger.warning("langgraph_invoke_failed_fallback", error=str(exc))
+                emit_step("Pipeline", "warn", f"LangGraph failed ({exc}) — fallback")
 
         fallback = await self._run_fallback(initial)
+        emit_step("Pipeline", STATUS_OK, "analyze via fallback completed")
         return self._hydrate_from_scene_graph(dict(fallback))  # type: ignore[return-value]
 
     @staticmethod
@@ -168,8 +178,15 @@ class AgentWorkflow:
         return current  # type: ignore[return-value]
 
     async def run_generate(self, state: AgentState) -> AgentState:
-        """Generation path assumes scene graph already exists (skip vision)."""
-        if not state.get("scene_graph"):
+        """Generation path: re-run Vision + Graph when an image is available."""
+        emit_step(
+            "Pipeline",
+            STATUS_START,
+            f"generate file_id={state.get('file_id')} prompt={(state.get('prompt') or '')[:60]!r}",
+        )
+        image_path = state.get("image_path") or ""
+        if not state.get("scene_graph") and not image_path:
+            emit_step("Pipeline", "warn", "no scene_graph or image — falling back to full analyze")
             return await self.run(state)
 
         current: dict[str, Any] = {
@@ -178,8 +195,42 @@ class AgentWorkflow:
             "trace": list(state.get("trace") or []),
             "status": "running",
         }
-        current = _merge(current, dict(await planner_agent(current)))  # type: ignore[arg-type]
-        current = _merge(current, dict(geometry_agent(current)))  # type: ignore[arg-type]
-        current = _merge(current, dict(validation_agent(current)))  # type: ignore[arg-type]
-        current = _merge(current, dict(export_agent(current)))  # type: ignore[arg-type]
-        return current  # type: ignore[return-value]
+        try:
+            # Always execute Vision + Graph (no skip) when image is present.
+            if image_path:
+                current = _merge(current, dict(vision_agent(current)))  # type: ignore[arg-type]
+                if current.get("status", "").endswith("_failed"):
+                    emit_step("Pipeline", STATUS_ERROR, "generate stopped after vision failure")
+                    return current  # type: ignore[return-value]
+                current = _merge(current, dict(graph_agent(current)))  # type: ignore[arg-type]
+                if current.get("status", "").endswith("_failed"):
+                    emit_step("Pipeline", STATUS_ERROR, "generate stopped after graph failure")
+                    return current  # type: ignore[return-value]
+            elif not current.get("scene_graph"):
+                emit_step("Pipeline", STATUS_ERROR, "missing image_path and scene_graph")
+                return current  # type: ignore[return-value]
+
+            current = _merge(current, dict(await planner_agent(current)))  # type: ignore[arg-type]
+            if current.get("status", "").endswith("_failed"):
+                emit_step("Pipeline", STATUS_ERROR, "generate stopped after planner failure")
+                return current  # type: ignore[return-value]
+            current = _merge(current, dict(geometry_agent(current)))  # type: ignore[arg-type]
+            if current.get("status", "").endswith("_failed"):
+                emit_step("Pipeline", STATUS_ERROR, "generate stopped after geometry failure")
+                return current  # type: ignore[return-value]
+            current = _merge(current, dict(validation_agent(current)))  # type: ignore[arg-type]
+            current = _merge(current, dict(export_agent(current)))  # type: ignore[arg-type]
+            failed = any(
+                (t.get("status") == STATUS_ERROR) for t in (current.get("trace") or [])
+            )
+            emit_step(
+                "Pipeline",
+                STATUS_ERROR if failed else STATUS_OK,
+                "generate completed with errors" if failed else "generate completed",
+            )
+            return current  # type: ignore[return-value]
+        except Exception as exc:  # noqa: BLE001
+            emit_step("Pipeline", STATUS_ERROR, f"generate crashed: {exc}")
+            current["error"] = str(exc)
+            current["status"] = "generate_failed"
+            return current  # type: ignore[return-value]

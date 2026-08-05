@@ -21,13 +21,14 @@ class WallDetector(BaseDetector):
     def detect(self, image: np.ndarray) -> list[Detection]:
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
         edges = cv2.Canny(gray, 50, 150, apertureSize=3)
+        min_len = max(24, min(gray.shape[:2]) // 8)
         lines = cv2.HoughLinesP(
             edges,
             rho=1,
             theta=np.pi / 180,
-            threshold=80,
-            minLineLength=min(gray.shape[:2]) // 10,
-            maxLineGap=20,
+            threshold=90,
+            minLineLength=min_len,
+            maxLineGap=16,
         )
 
         detections: list[Detection] = []
@@ -35,10 +36,17 @@ class WallDetector(BaseDetector):
             logger.info("walls_detected", count=0)
             return detections
 
-        for idx, line in enumerate(lines[:50]):
-            # OpenCV may return shape (N, 1, 4) or (N, 4) depending on version
+        # Prefer longer structural walls; drop short dimension ticks / furniture edges
+        candidates: list[tuple[float, float, float, float, float]] = []
+        for line in lines:
             x1, y1, x2, y2 = map(float, np.asarray(line).reshape(-1)[:4])
             length = float(np.hypot(x2 - x1, y2 - y1))
+            if length < min_len:
+                continue
+            candidates.append((length, x1, y1, x2, y2))
+
+        candidates.sort(reverse=True)
+        for idx, (length, x1, y1, x2, y2) in enumerate(candidates[:24]):
             pad = 4.0
             detections.append(
                 Detection(

@@ -41,8 +41,16 @@ class ExportService:
         graph = self._resolve_graph(request)
         file_id = request.file_id or str(uuid.uuid4())
         out = self.settings.export_dir / f"{file_id}.{request.format}"
+        image_path = None
+        if request.file_id:
+            try:
+                candidate = self.files.resolve_path(request.file_id)
+                if candidate.suffix.lower() != ".dxf":
+                    image_path = candidate
+            except Exception:  # noqa: BLE001
+                image_path = None
         if request.format == "svg":
-            self.svg.export(graph, out, scale=request.scale)
+            self.svg.export(graph, out, scale=request.scale, image_path=image_path)
         else:
             self.dxf.export(graph, out, scale=request.scale)
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Architectural Design Assistant">
+  <rect width="64" height="64" rx="12" fill="#1C1917"/>
+  <rect x="10" y="14" width="44" height="36" rx="3" fill="#F5F1EA" stroke="#C45C26" stroke-width="2"/>
+  <path d="M14 28h16v18H14zM34 20h16v10H34zM34 34h16v12H34z" fill="#D6EAF8" stroke="#3D4F5F" stroke-width="1.4"/>
+  <rect x="18" y="34" width="5" height="8" fill="#C45C26"/>
+  <rect x="38" y="22" width="8" height="3" fill="#3498DB"/>
+  <rect x="38" y="38" width="8" height="3" fill="#3498DB"/>
+  <circle cx="50" cy="50" r="7" fill="#C45C26"/>
+  <path d="M47 50h6M50 47v6" stroke="#F5F1EA" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

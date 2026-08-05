@@ -139,12 +139,22 @@ def tool_validate(geometry_report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def tool_export(scene_graph: dict[str, Any], file_id: str) -> dict[str, str]:
+def tool_export(
+    scene_graph: dict[str, Any],
+    file_id: str,
+    image_path: str | None = None,
+) -> dict[str, str]:
     """Export Agent tool."""
     settings = get_settings()
     svg_path = settings.export_dir / f"{file_id}.svg"
     dxf_path = settings.export_dir / f"{file_id}.dxf"
-    SVGExporter().export(scene_graph, svg_path)
+    # Prefer explicit path, else resolve upload by file_id for plan underlay
+    resolved_image = image_path
+    if not resolved_image and file_id and file_id != "export":
+        matches = list(settings.upload_dir.glob(f"{file_id}.*"))
+        if matches:
+            resolved_image = str(matches[0])
+    SVGExporter().export(scene_graph, svg_path, image_path=resolved_image)
     DXFExporter().export(scene_graph, dxf_path)
     return {"svg": str(svg_path), "dxf": str(dxf_path)}
 

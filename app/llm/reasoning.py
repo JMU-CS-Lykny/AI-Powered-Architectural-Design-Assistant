@@ -8,6 +8,11 @@ from app.core.logging import get_logger
 from app.llm.base import BaseLLM
 from app.llm.factory import LLMFactory
 from app.llm.providers import parse_optimizations
+from app.llm.requirements import (
+    clean_user_text,
+    format_requirements_for_prompt,
+    parse_requirements,
+)
 
 logger = get_logger(__name__)
 
@@ -44,10 +49,14 @@ class FloorPlanReasoner:
         scene_graph: dict[str, Any] | None = None,
         requirements: str = "",
     ) -> dict[str, Any]:
+        clean_prompt = clean_user_text(prompt) or prompt.strip()
+        clean_requirements = clean_user_text(requirements)
+        parsed = parse_requirements(clean_requirements, clean_prompt)
+        structured = format_requirements_for_prompt(parsed)
         summary = self._summarize_graph(scene_graph)
         full_prompt = (
-            f"User request: {prompt}\n"
-            f"Requirements: {requirements or 'n/a'}\n"
+            f"User request: {clean_prompt}\n"
+            f"Requirements:\n{structured}\n"
             f"Scene graph summary:\n{summary}\n\n"
             "Respond with a short plan and bullet optimizations."
         )
@@ -55,12 +64,18 @@ class FloorPlanReasoner:
         # Prefer LlamaIndex when available; otherwise direct provider call
         text = await self._complete_with_llamaindex(full_prompt)
         optimizations = parse_optimizations(text)
-        logger.info("llm_reasoning_done", prompt=prompt[:80], opts=len(optimizations))
+        logger.info(
+            "llm_reasoning_done",
+            prompt=clean_prompt[:80],
+            opts=len(optimizations),
+            intents=parsed.intents,
+        )
         return {
             "plan": text,
             "optimizations": optimizations,
             "provider_model": self.llm.model,
             "graph_summary": summary,
+            "parsed_requirements": parsed.to_dict(),
         }
 
     async def _complete_with_llamaindex(self, prompt: str) -> str:

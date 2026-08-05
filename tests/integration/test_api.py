@@ -45,11 +45,17 @@ def test_upload_analyze_export_flow(client, sample_floorplan: Path):
         json={
             "file_id": file_id,
             "prompt": "Add another bedroom",
+            "requirements": "3 bedrooms, open kitchen, improve natural lighting",
             "use_agents": False,
         },
     )
     assert gen.status_code == 200
-    assert "plan" in gen.json()
+    body = gen.json()
+    assert "plan" in body
+    parsed = body.get("parsed_requirements") or {}
+    assert parsed.get("bedroom_count") == 3
+    assert parsed.get("open_kitchen") is True
+    assert parsed.get("improve_lighting") is True
 
     exp = client.post(
         "/api/v1/export/svg",

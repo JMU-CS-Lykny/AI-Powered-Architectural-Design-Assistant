@@ -264,11 +264,11 @@ Every detector, GNN, and LLM backend is **replaceable via config / env** — no 
 
 ## Screenshots
 
-| Upload + Analyze | Scene Graph | SVG / 3D Preview |
+| Upload + Analyze |  SVG Preview  | Scene Graph | 3D Preview |
 | --- | --- | --- |
-| ![upload placeholder](docs/screenshots/upload.png) | ![graph placeholder](docs/screenshots/scene-graph.png) | ![svg placeholder](docs/screenshots/svg.png) |
+| ![upload placeholder](image_test/upload_placeholder.jpg) | ![svg preview](image_test/svg_preview.png) | ![scene graph](image_test//scene_graph.png) | ![3d preview](image_test/3d_preview.png) |
 
-> Place real screenshots under `docs/screenshots/` when demoing.
+> Place real screenshots under `image_test/` when demoing.
 
 ---
 

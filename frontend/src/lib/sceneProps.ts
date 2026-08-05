@@ -184,8 +184,11 @@ export function createGenericFurniture(THREE: typeof import("three"), scale = 1)
 
 function furnitureForLabel(THREE: typeof import("three"), label: string, scale: number): THREE.Group {
   const l = label.toLowerCase();
-  if (/bed|master|sleep/.test(l)) return createBedroomFurniture(THREE, scale);
-  if (/sofa|couch|living|lounge/.test(l)) return createLivingFurniture(THREE, scale);
+  // Whole-word only — avoid treating room label "Bedroom" as a bed
+  if (/\b(bed|beds|mattress)\b/.test(l) && !/\bbedroom\b/.test(l)) {
+    return createBedroomFurniture(THREE, scale);
+  }
+  if (/\b(sofa|couch|lounge)\b/.test(l)) return createLivingFurniture(THREE, scale);
   return createGenericFurniture(THREE, scale);
 }
 
