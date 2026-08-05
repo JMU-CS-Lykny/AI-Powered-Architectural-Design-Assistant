@@ -1,0 +1,4 @@
+ARG BASE_IMAGE=arch-assistant-api:latest
+FROM ${BASE_IMAGE}
+
+CMD ["celery", "-A", "app.workers.celery_app.celery", "worker", "--loglevel=info", "--concurrency=2"]

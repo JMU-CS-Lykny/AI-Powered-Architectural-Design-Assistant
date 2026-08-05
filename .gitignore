@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+.python-version
+
+# Testing / coverage
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Storage (keep structure, ignore contents)
+storage/uploads/*
+storage/exports/*
+storage/cache/*
+storage/models/*
+!storage/uploads/.gitkeep
+!storage/exports/.gitkeep
+!storage/cache/.gitkeep
+!storage/models/.gitkeep
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+frontend/.env*.local
+npm-debug.log*
+
+# ML artifacts
+*.pt
+*.pth
+*.ckpt
+*.onnx
+wandb/
+lightning_logs/
+mlruns/
+
+# Docker
+*.log
+
+# OS
+Thumbs.db

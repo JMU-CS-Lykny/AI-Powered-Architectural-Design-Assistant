@@ -1,0 +1,88 @@
+# Default pipeline configuration — all model names / backends are replaceable.
+app:
+  name: AI Architectural Design Assistant
+  version: 0.1.0
+
+storage:
+  upload_subdir: ${UPLOAD_DIR:-./storage/uploads}
+  export_dir: ${EXPORT_DIR:-./storage/exports}
+  cache_dir: ${CACHE_DIR:-./storage/cache}
+  model_dir: ${MODEL_DIR:-./storage/models}
+
+vision:
+  backend: ${VISION_BACKEND:-opencv_heuristic}
+  device: ${DEVICE:-cpu}
+  room_detector:
+    model_name: ${ROOM_DETECTOR_MODEL:-heuristic_room_v1}
+    confidence_threshold: 0.35
+  wall_detector:
+    model_name: ${WALL_DETECTOR_MODEL:-heuristic_wall_v1}
+    confidence_threshold: 0.30
+  door_detector:
+    model_name: ${DOOR_DETECTOR_MODEL:-heuristic_door_v1}
+    confidence_threshold: 0.30
+  window_detector:
+    model_name: ${WINDOW_DETECTOR_MODEL:-heuristic_window_v1}
+    confidence_threshold: 0.30
+  car_detector:
+    model_name: ${CAR_DETECTOR_MODEL:-heuristic_car_v1}
+    confidence_threshold: 0.35
+  pool_detector:
+    model_name: ${POOL_DETECTOR_MODEL:-heuristic_pool_v1}
+    confidence_threshold: 0.35
+  furniture_detector:
+    model_name: ${FURNITURE_DETECTOR_MODEL:-heuristic_furniture_v1}
+    confidence_threshold: 0.35
+  ocr:
+    backend: ${OCR_BACKEND:-mock}
+    model_name: ${OCR_MODEL:-paddleocr_v4}
+    languages: ["en"]
+
+graph:
+  adjacency_distance_threshold: 50.0
+  connected_distance_threshold: 30.0
+  feature_dim: 16
+
+gnn:
+  model: ${GNN_MODEL:-gcn}
+  hidden_dim: ${GNN_HIDDEN_DIM:-64}
+  num_layers: ${GNN_NUM_LAYERS:-3}
+  dropout: 0.1
+  learning_rate: 0.001
+  checkpoint: ${GNN_CHECKPOINT:-}
+  num_classes: 5  # room function classes (dummy)
+
+geometry:
+  min_room_area: 1.0
+  overlap_tolerance: 0.01
+  validation_strict: false
+
+cad:
+  default_layer_map:
+    walls: ["WALL", "WALLS", "A-WALL"]
+    doors: ["DOOR", "DOORS", "A-DOOR"]
+    windows: ["WINDOW", "WINDOWS", "A-GLAZ"]
+    rooms: ["ROOM", "ROOMS", "A-AREA"]
+
+llm:
+  provider: ${LLM_PROVIDER:-ollama}
+  model: ${LLM_MODEL:-qwen2.5:7b}
+  ollama_base_url: ${OLLAMA_BASE_URL:-http://localhost:11434}
+  openai_model: ${OPENAI_MODEL:-gpt-4o-mini}
+  temperature: 0.2
+  max_tokens: 2048
+
+agents:
+  max_steps: ${AGENT_MAX_STEPS:-12}
+  timeout_seconds: ${AGENT_TIMEOUT_SECONDS:-120}
+
+pipeline:
+  stages:
+    - vision
+    - ocr
+    - scene_graph
+    - gnn
+    - llm_reasoning
+    - geometry
+    - validation
+    - export
