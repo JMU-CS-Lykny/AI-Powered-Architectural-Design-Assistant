@@ -80,7 +80,9 @@ class VisionFactory:
         return VisionBundle(
             room=room_cls(
                 DetectorConfig(
-                    model_name=room_name, device=device, confidence_threshold=thr("room_detector", 0.35)
+                    model_name=room_name,
+                    device=device,
+                    confidence_threshold=thr("room_detector", 0.35),
                 )
             ),
             wall=wall_cls(
@@ -102,12 +104,16 @@ class VisionFactory:
             ),
             car=CarDetector(
                 DetectorConfig(
-                    model_name=car_name, device=device, confidence_threshold=thr("car_detector", 0.35)
+                    model_name=car_name,
+                    device=device,
+                    confidence_threshold=thr("car_detector", 0.35),
                 )
             ),
             pool=PoolDetector(
                 DetectorConfig(
-                    model_name=pool_name, device=device, confidence_threshold=thr("pool_detector", 0.35)
+                    model_name=pool_name,
+                    device=device,
+                    confidence_threshold=thr("pool_detector", 0.35),
                 )
             ),
             furniture=FurnitureDetector(

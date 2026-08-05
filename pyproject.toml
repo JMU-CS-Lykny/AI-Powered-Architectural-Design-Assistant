@@ -99,15 +99,17 @@ src = ["app", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "N"]
-ignore = ["E501", "B008"]
+ignore = ["E501", "B008", "N812"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = false
 ignore_missing_imports = true
-warn_return_any = true
+warn_return_any = false
 warn_unused_configs = true
 packages = ["app"]
+# Prototype stack (LangGraph, OpenAI SDK, aiofiles) has incomplete stubs.
+disable_error_code = ["import-untyped", "typeddict-item", "type-var", "arg-type"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

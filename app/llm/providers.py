@@ -106,7 +106,21 @@ class OpenAILLM(BaseLLM):
 
 def parse_optimizations(text: str) -> list[str]:
     lines = [ln.strip("-• ").strip() for ln in text.splitlines()]
-    opts = [ln for ln in lines if ln and (ln[0].isdigit() or "optim" in ln.lower() or ln.startswith("Improve") or ln.startswith("Preserve") or ln.startswith("Validate") or ln.startswith("Increase") or ln.startswith("Compact") or ln.startswith("Reduce"))]
+    opts = [
+        ln
+        for ln in lines
+        if ln
+        and (
+            ln[0].isdigit()
+            or "optim" in ln.lower()
+            or ln.startswith("Improve")
+            or ln.startswith("Preserve")
+            or ln.startswith("Validate")
+            or ln.startswith("Increase")
+            or ln.startswith("Compact")
+            or ln.startswith("Reduce")
+        )
+    ]
     if not opts:
         opts = [ln for ln in lines if ln.startswith("-") or "room" in ln.lower()]
     return opts[:8] or ["No structured optimizations parsed; see full plan text."]

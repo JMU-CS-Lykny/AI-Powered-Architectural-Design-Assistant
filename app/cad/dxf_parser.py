@@ -38,14 +38,12 @@ class DXFParser:
             if entity.dxftype() == "LINE":
                 x1, y1, _ = entity.dxf.start
                 x2, y2, _ = entity.dxf.end
-                return BoundingBox(
-                    x1=min(x1, x2), y1=min(y1, y2), x2=max(x1, x2), y2=max(y1, y2)
-                )
+                return BoundingBox(x1=min(x1, x2), y1=min(y1, y2), x2=max(x1, x2), y2=max(y1, y2))
             if entity.dxftype() in ("LWPOLYLINE", "POLYLINE"):
                 pts = [(p[0], p[1]) for p in entity.get_points("xy")]
                 if not pts:
                     return None
-                xs, ys = zip(*pts)
+                xs, ys = zip(*pts, strict=False)
                 return BoundingBox(x1=min(xs), y1=min(ys), x2=max(xs), y2=max(ys))
             if entity.dxftype() == "CIRCLE":
                 c = entity.dxf.center

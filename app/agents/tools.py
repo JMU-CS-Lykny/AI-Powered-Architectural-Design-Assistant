@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import cv2
 import numpy as np
@@ -112,7 +113,9 @@ def tool_build_graph(
     }
 
 
-async def tool_plan(prompt: str, scene_graph: dict[str, Any], requirements: str = "") -> dict[str, Any]:
+async def tool_plan(
+    prompt: str, scene_graph: dict[str, Any], requirements: str = ""
+) -> dict[str, Any]:
     """Planner Agent tool."""
     reasoner = FloorPlanReasoner()
     return await reasoner.reason(prompt, scene_graph=scene_graph, requirements=requirements)

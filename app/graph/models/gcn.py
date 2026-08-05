@@ -22,9 +22,7 @@ class GCNModel(nn.Module):
         super().__init__()
         self.dropout = dropout
         dims = [in_channels] + [hidden_dim] * num_layers
-        self.convs = nn.ModuleList(
-            [GCNConv(dims[i], dims[i + 1]) for i in range(len(dims) - 1)]
-        )
+        self.convs = nn.ModuleList([GCNConv(dims[i], dims[i + 1]) for i in range(len(dims) - 1)])
         self.classifier = nn.Linear(hidden_dim, num_classes)
         self.graph_head = nn.Linear(hidden_dim, num_classes)
 

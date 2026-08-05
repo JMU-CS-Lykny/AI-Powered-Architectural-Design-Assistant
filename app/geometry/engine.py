@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import networkx as nx
-from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import nearest_points, unary_union
+from shapely.geometry import Polygon, box
 from shapely.validation import explain_validity, make_valid
 
 from app.core.logging import get_logger

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import ezdxf
-
 from app.cad.dxf_export import DXFExporter
 from app.cad.dxf_parser import DXFParser
 

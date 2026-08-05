@@ -120,9 +120,10 @@ class SceneGraphBuilder:
         for room in rooms:
             rb = g.nodes[room]["bbox"]
             for child in children:
-                if self._contains(rb, g.nodes[child]["bbox"]) or self._bbox_distance(
-                    rb, g.nodes[child]["bbox"]
-                ) < self.connected_threshold:
+                if (
+                    self._contains(rb, g.nodes[child]["bbox"])
+                    or self._bbox_distance(rb, g.nodes[child]["bbox"]) < self.connected_threshold
+                ):
                     g.add_edge(room, child, relation="contains", weight=1.0)
 
     def _add_adjacent_edges(self, g: nx.Graph) -> None:

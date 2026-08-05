@@ -7,8 +7,8 @@ from pathlib import Path
 
 import networkx as nx
 import torch
-from torch.utils.data import Dataset
-from torch_geometric.data import Data, Dataset as PyGDataset
+from torch_geometric.data import Data
+from torch_geometric.data import Dataset as PyGDataset
 from torch_geometric.loader import DataLoader
 
 from app.graph.pyg_converter import networkx_to_pyg

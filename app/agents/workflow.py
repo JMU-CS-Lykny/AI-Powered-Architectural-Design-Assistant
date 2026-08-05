@@ -99,9 +99,9 @@ class AgentWorkflow:
                 result = await self._graph.ainvoke(dict(initial))
                 # LangGraph can drop list keys — require amenity/vision arrays too
                 has_vision = bool(result.get("rooms") or result.get("scene_graph"))
-                has_amenities = any(
-                    result.get(k) for k in ("cars", "pools", "furniture")
-                ) or bool(result.get("scene_graph"))
+                has_amenities = any(result.get(k) for k in ("cars", "pools", "furniture")) or bool(
+                    result.get("scene_graph")
+                )
                 if (
                     result.get("validation") is not None
                     and result.get("scene_graph")

@@ -36,9 +36,7 @@ class FileRepository:
         result = await self.session.execute(select(ProjectFile).where(ProjectFile.id == file_id))
         return result.scalar_one_or_none()
 
-    async def create_job(
-        self, job_id: str, file_id: str, requirements: str = ""
-    ) -> AnalysisJob:
+    async def create_job(self, job_id: str, file_id: str, requirements: str = "") -> AnalysisJob:
         job = AnalysisJob(id=job_id, file_id=file_id, status="pending", requirements=requirements)
         self.session.add(job)
         await self.session.commit()

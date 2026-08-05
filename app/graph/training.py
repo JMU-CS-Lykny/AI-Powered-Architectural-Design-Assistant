@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from torch_geometric.loader import DataLoader
 
 from app.core.logging import get_logger
 from app.graph.dataset import create_dataloader

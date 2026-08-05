@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-
 from app.vision.base import DetectorConfig
 from app.vision.detectors.door import DoorDetector
 from app.vision.detectors.room import RoomDetector
