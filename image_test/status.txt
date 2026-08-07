@@ -1,10 +1,21 @@
-Status
 Pipeline:
-[OK] VisionAgent: rooms/walls/doors/windows/cars/furniture detected
-[OK] GraphAgent: scene graph built
-[OK] PlannerAgent: plan ready
-[OK] GeometryAgent: valid=True, overlaps=0
-[OK] ValidationAgent: is_valid=True
-[OK] ExportAgent: svg + dxf exported (SVG includes source plan underlay)
+[OK] VisionAgent: rooms=16, walls=24, doors=3, windows=2, cars=1, pools=0, furniture=6, ocr=32
+[OK] GraphAgent: nodes=60, edges=188, pyg={'num_nodes': 60, 'num_edges': 376, 'feature_dim': 16, 'has_labels': True}
+[OK] PlannerAgent: opts=4, intents=['optimize_layout'], plan_chars=379
+[OK] GeometryAgent: valid=True, rooms=24, overlaps=0, layout=refine, overlap_fixes=62
+[OK] ValidationAgent: is_valid=True, overlaps=0, rooms=24
+[OK] ExportAgent: svg=storage/exports/71edb16a-1c8e-457e-90b6-7519d2e0f24a.svg, dxf=storage/exports/71edb16a-1c8e-457e-90b6-7519d2e0f24a.dxf
 
-Generate succeeded — Vision + Graph re-run (not skipped).
+Generate succeeded.
+
+Parsed requirements: optimize layout · intents: optimize_layout
+
+Plan: Reach the target bedroom count by subdividing oversized living space, add hallway access to each bedroom, and ensure each bedroom has an exterior window.
+
+Optimizations:
+- Align bedroom count with structured requirements
+- Ensure each bedroom has daylight access
+- Preserve egress paths through door connections
+- Validate overlaps with the geometry engine
+
+Validation: layout accepted · export ready.
