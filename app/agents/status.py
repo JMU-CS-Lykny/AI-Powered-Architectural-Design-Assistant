@@ -28,8 +28,10 @@ def emit_step(
     """Print + log one pipeline status line; return the human message."""
     line = format_step_line(step, status, detail)
     print(line, flush=True)
-    log_fn = logger.error if status == STATUS_ERROR else (
-        logger.warning if status == STATUS_WARN else logger.info
+    log_fn = (
+        logger.error
+        if status == STATUS_ERROR
+        else (logger.warning if status == STATUS_WARN else logger.info)
     )
     log_fn("pipeline_step", step=step, status=status, detail=detail, **extra)
     return line

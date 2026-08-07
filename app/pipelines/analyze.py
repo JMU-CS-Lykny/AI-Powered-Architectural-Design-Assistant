@@ -148,9 +148,7 @@ class AnalyzePipeline:
                 furniture = _as_detections(state.get("furniture")) or _detections_from_scene_graph(
                     scene_graph, "furniture"
                 )
-                failed = any(
-                    (t.get("status") == STATUS_ERROR) for t in (state.get("trace") or [])
-                )
+                failed = any((t.get("status") == STATUS_ERROR) for t in (state.get("trace") or []))
                 emit_step(
                     "AnalyzePipeline",
                     STATUS_ERROR if failed else STATUS_OK,
@@ -188,6 +186,17 @@ class AnalyzePipeline:
         try:
             emit_step("Vision", STATUS_START, f"load {image_path}")
             image = self._load_image(image_path)
+
+            ocr_texts: list[dict[str, Any]] = []
+            if run_ocr:
+                emit_step("OCR", STATUS_START, "extract labels")
+                ocr_texts = self.vision.ocr(image)
+                msg = emit_step("OCR", STATUS_OK, f"labels={len(ocr_texts)}")
+                messages.append(msg)
+                agent_trace.append({"agent": "OCR", "detail": msg, "status": STATUS_OK})
+
+            # Feed OCR into opening/amenity detectors before running them
+            self.vision.door.set_ocr_texts(ocr_texts)
             rooms = self.vision.room(image)
             walls = self.vision.wall(image)
             doors = self.vision.door(image)
@@ -199,14 +208,6 @@ class AnalyzePipeline:
             )
             messages.append(msg)
             agent_trace.append({"agent": "Vision", "detail": msg, "status": STATUS_OK})
-
-            ocr_texts: list[dict[str, Any]] = []
-            if run_ocr:
-                emit_step("OCR", STATUS_START, "extract labels")
-                ocr_texts = self.vision.ocr(image)
-                msg = emit_step("OCR", STATUS_OK, f"labels={len(ocr_texts)}")
-                messages.append(msg)
-                agent_trace.append({"agent": "OCR", "detail": msg, "status": STATUS_OK})
 
             emit_step("Amenities", STATUS_START, "detect car/pool/furniture")
             cars, pools, furniture = self._run_amenity_detectors(image, ocr_texts)

@@ -15,7 +15,33 @@ repos:
     hooks:
       - id: ruff
         args: [--fix]
+        types_or: [python, pyi]
       - id: ruff-format
+        types_or: [python, pyi]
+
+  - repo: local
+    hooks:
+      - id: ruff-format-check
+        name: ruff format --check
+        entry: ruff format --check app tests
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: ruff-lint
+        name: ruff check
+        entry: ruff check app tests
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: pytest
+        name: pytest
+        entry: pytest tests -q
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v1.13.0

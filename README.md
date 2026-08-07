@@ -50,13 +50,13 @@ It is **not** a replacement for professional CAD/BIM tools. Detection is heurist
 
 ### 2. Analyze (vision + graph + GNN)
 
-- **Room detection** — closed regions / room polygons  
-- **Wall detection** — line segments (Hough-based heuristic)  
-- **Door detection** — arcs / openings  
-- **Window detection** — façade-like rectangles near borders  
-- **OCR** — room labels (mock by default; PaddleOCR optional)  
-- **Scene graph construction** — nodes + spatial edges  
-- **GNN inference** — GCN / GraphSAGE / GAT over the graph  
+- **Room detection** — closed regions / room polygons
+- **Wall detection** — line segments (Hough-based heuristic)
+- **Door detection** — arcs / openings
+- **Window detection** — façade-like rectangles near borders
+- **OCR** — room labels (mock by default; PaddleOCR optional)
+- **Scene graph construction** — nodes + spatial edges
+- **GNN inference** — GCN / GraphSAGE / GAT over the graph
 
 ### 3. Generate / optimize (LLM + agents)
 
@@ -77,11 +77,11 @@ Agents: Vision, Graph, Planner, Geometry, Validation, Export (LangGraph when ava
 
 ### 4. Geometry validation
 
-- Polygon validity / repair  
-- Overlap detection  
-- Area & bounding boxes  
-- Room adjacency  
-- Shortest path between rooms (adjacency graph)  
+- Polygon validity / repair
+- Overlap detection
+- Area & bounding boxes
+- Room adjacency
+- Shortest path between rooms (adjacency graph)
 
 ### 5. Export & preview
 
@@ -96,18 +96,18 @@ Agents: Vision, Graph, Planner, Geometry, Validation, Export (LangGraph when ava
 
 Open **http://localhost:3000** after `docker compose up` (or local `npm run dev`):
 
-1. Choose a floor-plan image  
-2. Enter requirements + design prompt  
-3. Click **Analyze** → detections, agents, SVG, scene graph, 3D  
-4. Click **Generate** → LLM plan / optimizations on the current graph  
+1. Choose a floor-plan image
+2. Enter requirements + design prompt
+3. Click **Analyze** → detections, agents, SVG, scene graph, 3D
+4. Click **Generate** → LLM plan / optimizations on the current graph
 
 ### 7. Platform / ops features
 
-- FastAPI REST API with dependency injection  
-- PostgreSQL + Redis + Celery workers  
-- Configurable backends via `.env` / `configs/default.yaml`  
-- Docker Compose (CPU default; CUDA Dockerfile available)  
-- Tests, pre-commit, GitHub Actions CI  
+- FastAPI REST API with dependency injection
+- PostgreSQL + Redis + Celery workers
+- Configurable backends via `.env` / `configs/default.yaml`
+- Docker Compose (CPU default; CUDA Dockerfile available)
+- Tests, pre-commit, GitHub Actions CI
 
 ---
 
@@ -130,15 +130,15 @@ The default vision stack works best on **clean architectural floor plans**, not 
 
 **Good examples**
 
-- Scanned or exported plans from AutoCAD / Revit / ArchiCAD (as PNG)  
-- Dataset-style plans (RPLAN, CubiCasa5K-like drawings)  
-- Simple schematic plans with rectangular rooms and clear openings  
+- Scanned or exported plans from AutoCAD / Revit / ArchiCAD (as PNG)
+- Dataset-style plans (RPLAN, CubiCasa5K-like drawings)
+- Simple schematic plans with rectangular rooms and clear openings
 
 ### Acceptable (works, but noisier)
 
-- Lightly shaded rooms (pastel fills) if wall lines remain clear  
-- Plans with furniture symbols (may create extra false walls/doors)  
-- Partially incomplete outlines (system may synthesize fallback rooms)  
+- Lightly shaded rooms (pastel fills) if wall lines remain clear
+- Plans with furniture symbols (may create extra false walls/doors)
+- Partially incomplete outlines (system may synthesize fallback rooms)
 
 ### Not suitable / poor results
 
@@ -160,9 +160,9 @@ If you have CAD, prefer **`.dxf` upload** (`/upload/dxf`). Layer names like `A-W
 
 Ask:
 
-1. Can a human see rooms as closed shapes in under 2 seconds?  
-2. Are walls mostly continuous dark lines?  
-3. Is it a top-down plan (not a photo)?  
+1. Can a human see rooms as closed shapes in under 2 seconds?
+2. Are walls mostly continuous dark lines?
+3. Is it a top-down plan (not a photo)?
 
 If **yes** to all three → suitable for this app.
 
@@ -326,11 +326,11 @@ pytest -q
 
 ### UI (recommended)
 
-1. `docker compose up --build` (or run API + `cd frontend && npm run dev`)  
-2. Open http://localhost:3000  
-3. Upload a **suitable floor-plan image** (see above)  
-4. Set requirements → **Analyze** → inspect SVG / scene graph / 3D  
-5. Optionally **Generate** with a design prompt  
+1. `docker compose up --build` (or run API + `cd frontend && npm run dev`)
+2. Open http://localhost:3000
+3. Upload a **suitable floor-plan image** (see above)
+4. Set requirements → **Analyze** → inspect SVG / scene graph / 3D
+5. Optionally **Generate** with a design prompt
 
 ### Start API only
 
@@ -389,10 +389,10 @@ Services:
 
 ### GPU / CUDA
 
-1. Switch API build to `docker/Dockerfile.api` in `docker-compose.yml`  
-2. Uncomment the `deploy.resources.reservations.devices` NVIDIA block  
-3. Set `DEVICE=cuda` in the environment  
-4. Ensure [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) is installed  
+1. Switch API build to `docker/Dockerfile.api` in `docker-compose.yml`
+2. Uncomment the `deploy.resources.reservations.devices` NVIDIA block
+3. Set `DEVICE=cuda` in the environment
+4. Ensure [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) is installed
 
 ```bash
 # Pull an LLM into Ollama (optional)
@@ -425,32 +425,32 @@ All routes are also mounted under `/api/v1/*`.
 
 ### Vision
 
-- Abstract `BaseDetector` / `BaseOCR`  
-- Independent Room / Wall / Door / Window detectors  
-- `VisionFactory` selects backends from env (`ROOM_DETECTOR_MODEL`, …)  
-- Heuristic OpenCV backends ship out-of-the-box; ViT / PaddleOCR stubs ready  
+- Abstract `BaseDetector` / `BaseOCR`
+- Independent Room / Wall / Door / Window detectors
+- `VisionFactory` selects backends from env (`ROOM_DETECTOR_MODEL`, …)
+- Heuristic OpenCV backends ship out-of-the-box; ViT / PaddleOCR stubs ready
 
 ### Scene graph
 
-- Nodes: Room, Door, Window, Wall  
-- Edges: Adjacent, Connected, Contains, Distance  
-- NetworkX → PyTorch Geometric conversion with fixed feature dim  
+- Nodes: Room, Door, Window, Wall
+- Edges: Adjacent, Connected, Contains, Distance
+- NetworkX → PyTorch Geometric conversion with fixed feature dim
 
 ### GNN
 
-- Architectures: `GCNModel`, `GraphSAGEModel`, `GATModel`  
-- `dataset.py`, `loss.py`, `metrics.py`, `training.py`, `evaluation.py`  
-- Synthetic apartment graphs for demo training  
+- Architectures: `GCNModel`, `GraphSAGEModel`, `GATModel`
+- `dataset.py`, `loss.py`, `metrics.py`, `training.py`, `evaluation.py`
+- Synthetic apartment graphs for demo training
 
 ### Geometry
 
-- Polygon validation, overlaps, area, bbox, adjacency, shortest path  
-- SVG rendering via `svgwrite`  
+- Polygon validation, overlaps, area, bbox, adjacency, shortest path
+- SVG rendering via `svgwrite`
 
 ### CAD
 
-- Layer-mapped DXF extraction (`A-WALL`, `A-DOOR`, …)  
-- Scene-graph conversion + DXF export  
+- Layer-mapped DXF extraction (`A-WALL`, `A-DOOR`, …)
+- Scene-graph conversion + DXF export
 
 ### Agents
 
@@ -462,8 +462,8 @@ LangGraph when available; identical pure-Python fallback otherwise. Each agent e
 
 ### LLM
 
-- Providers: `ollama` (Qwen/Llama3), `openai`, `mock`  
-- Query examples: *Optimize this floor plan*, *Add another bedroom*, *Improve natural lighting*  
+- Providers: `ollama` (Qwen/Llama3), `openai`, `mock`
+- Query examples: *Optimize this floor plan*, *Add another bedroom*, *Improve natural lighting*
 
 ---
 
@@ -486,9 +486,18 @@ DEVICE=cpu
 ## Testing & quality
 
 ```bash
-make test
-make lint
+# Auto-format then lint + tests (recommended before every commit)
+make format
+make check
+
+# Install git hooks (once) — blocks commit if ruff/pytest fail
+make precommit-install
+
+# Or run the full pre-commit suite manually
+make precommit
 ```
+
+`make check` mirrors CI: `ruff format --check`, `ruff check`, `mypy`, and `pytest`.
 
 CI (GitHub Actions): ruff, mypy, pytest, frontend build, Docker image build.
 
@@ -508,16 +517,16 @@ This prototype intentionally ships with heuristics + synthetic data so the full 
 
 ## Research ideas / future work
 
-1. **ViT + SAM hybrid** room segmentation with grounding prompts  
-2. **Heterogeneous GNNs** with typed edges (door-mediated connectivity)  
-3. **Differentiable layout optimization** constrained by Shapely validity  
-4. **IFC / BIM** round-trip via `ifcopenshell`  
-5. **Retrieval-augmented design** over prior approved floor plans (LlamaIndex)  
-6. **Multi-agent debate** (code vs. fire egress vs. daylight specialists)  
-7. **Active learning** loop from architect corrections  
-8. **Diffusion / layout transformers** for generative redesign  
-9. **Online GNN fine-tuning** from production feedback  
-10. Richer **3D BIM extrusion** (Open3D / IFC) beyond massing boxes  
+1. **ViT + SAM hybrid** room segmentation with grounding prompts
+2. **Heterogeneous GNNs** with typed edges (door-mediated connectivity)
+3. **Differentiable layout optimization** constrained by Shapely validity
+4. **IFC / BIM** round-trip via `ifcopenshell`
+5. **Retrieval-augmented design** over prior approved floor plans (LlamaIndex)
+6. **Multi-agent debate** (code vs. fire egress vs. daylight specialists)
+7. **Active learning** loop from architect corrections
+8. **Diffusion / layout transformers** for generative redesign
+9. **Online GNN fine-tuning** from production feedback
+10. Richer **3D BIM extrusion** (Open3D / IFC) beyond massing boxes
 
 ---
 

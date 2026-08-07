@@ -28,7 +28,6 @@ FURNITURE_KEYWORDS = (
     "desk",
     "chair",
     "furniture",
-    "wardrobe",
     "cabinet",
     "tv",
 )

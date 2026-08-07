@@ -58,16 +58,21 @@ def _is_protected(label: str) -> bool:
 
 
 def _footprint(nodes: list[dict[str, Any]]) -> tuple[float, float, float, float] | None:
-    room_boxes = [_bbox(n) for n in nodes if n.get("type") == "room"]
-    room_boxes = [b for b in room_boxes if b]
-    if room_boxes:
-        return (
-            min(b["x1"] for b in room_boxes),
-            min(b["y1"] for b in room_boxes),
-            max(b["x2"] for b in room_boxes),
-            max(b["y2"] for b in room_boxes),
-        )
-    return None
+    room_boxes: list[dict[str, float]] = []
+    for n in nodes:
+        if n.get("type") != "room":
+            continue
+        box = _bbox(n)
+        if box is not None:
+            room_boxes.append(box)
+    if not room_boxes:
+        return None
+    return (
+        min(b["x1"] for b in room_boxes),
+        min(b["y1"] for b in room_boxes),
+        max(b["x2"] for b in room_boxes),
+        max(b["y2"] for b in room_boxes),
+    )
 
 
 def _room_node(rid: str, label: str, x1: float, y1: float, x2: float, y2: float) -> dict[str, Any]:
@@ -215,7 +220,9 @@ def _rebuild_edges(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return edges
 
 
-def _ensure_daylight_windows(nodes: list[dict[str, Any]], fp: tuple[float, float, float, float]) -> None:
+def _ensure_daylight_windows(
+    nodes: list[dict[str, Any]], fp: tuple[float, float, float, float]
+) -> None:
     x1, y1, x2, y2 = fp
     rooms = [n for n in nodes if n.get("type") == "room"]
     windows = [n for n in nodes if n.get("type") == "window"]
@@ -354,7 +361,9 @@ def _refine_existing(
     graph["metadata"] = meta
     logger.info(
         "layout_requirements_refined",
-        bedrooms=sum(1 for n in nodes if n.get("type") == "room" and _is_bedroom(str(n.get("label", "")))),
+        bedrooms=sum(
+            1 for n in nodes if n.get("type") == "room" and _is_bedroom(str(n.get("label", "")))
+        ),
         nodes=len(nodes),
         mode="refine",
     )

@@ -154,7 +154,9 @@ function SceneGraphCanvas({ graph }: { graph: SceneGraph }) {
   const { rooms, flowNodes, flowEdges, revision } = useMemo(() => {
     const roomNodes = graph.nodes.filter((n) => n.type === "room" && nodeBBox(n));
     const openings = graph.nodes.filter(
-      (n) => (n.type === "door" || n.type === "window") && nodeBBox(n)
+      (n) =>
+        (n.type === "door" || n.type === "window" || n.type === "car" || n.type === "furniture") &&
+        nodeBBox(n)
     );
 
     const roomSpatial = roomNodes.map((n) => ({
@@ -289,7 +291,7 @@ function SceneGraphCanvas({ graph }: { graph: SceneGraph }) {
         <SceneFloorMap rooms={rooms} />
       </div>
       <p className="graph-legend">
-        Room chips (de-overlapped) · Scene map = true spatial floor layout
+        Rooms + doors/windows/car/furniture · Scene map = spatial floor layout
       </p>
     </div>
   );

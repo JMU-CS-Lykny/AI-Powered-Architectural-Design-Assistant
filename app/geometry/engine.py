@@ -195,17 +195,25 @@ class GeometryEngine:
                 cut = victim.difference(keeper.buffer(edge_inset))
                 remaining = _largest_polygon(cut)
                 if remaining is None or remaining.area < self.min_room_area:
-                    remnant = self._centroid_remnant(victim).difference(keeper.buffer(edge_inset * 2))
+                    remnant = self._centroid_remnant(victim).difference(
+                        keeper.buffer(edge_inset * 2)
+                    )
                     remaining = _largest_polygon(remnant)
                 if remaining is None or remaining.area < self.min_room_area:
                     # Last resort: keep a tiny non-overlapping box beside the keeper
                     minx, miny, maxx, maxy = victim.bounds
                     kx1, ky1, kx2, ky2 = keeper.bounds
                     if maxx - kx2 > kx1 - minx:
-                        remaining = box(kx2 + edge_inset, miny, max(maxx, kx2 + edge_inset + 4), maxy)
+                        remaining = box(
+                            kx2 + edge_inset, miny, max(maxx, kx2 + edge_inset + 4), maxy
+                        )
                     else:
-                        remaining = box(min(minx, kx1 - edge_inset - 4), miny, kx1 - edge_inset, maxy)
-                    remaining = _largest_polygon(remaining.difference(keeper.buffer(0))) or remaining
+                        remaining = box(
+                            min(minx, kx1 - edge_inset - 4), miny, kx1 - edge_inset, maxy
+                        )
+                    remaining = (
+                        _largest_polygon(remaining.difference(keeper.buffer(0))) or remaining
+                    )
                 if not remaining.is_valid:
                     remaining = _largest_polygon(make_valid(remaining)) or remaining
                 if remaining.intersection(keeper).area > self.overlap_tolerance:
@@ -253,7 +261,9 @@ class GeometryEngine:
                 carved = _largest_polygon(polys[loser].difference(polys[winner].buffer(1.0)))
                 if carved is None or carved.area < self.min_room_area:
                     carved = self._centroid_remnant(polys[loser], scale=0.2)
-                    carved = _largest_polygon(carved.difference(polys[winner].buffer(1.0))) or carved
+                    carved = (
+                        _largest_polygon(carved.difference(polys[winner].buffer(1.0))) or carved
+                    )
                 polys[loser] = carved
                 node = node_by_id[loser]
                 node["geometry"] = self._geometry_payload(carved)

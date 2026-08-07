@@ -59,8 +59,7 @@ def test_parse_vietnamese_apartment_brief():
 
 def test_clean_mangled_translate_prompt():
     mangled = (
-        'Optimize th> "Thiết kế căn hộ 100m², 3 phòng ngủ, '
-        'tối ưu ánh sáng tự nhiên."is floor plan'
+        'Optimize th> "Thiết kế căn hộ 100m², 3 phòng ngủ, tối ưu ánh sáng tự nhiên."is floor plan'
     )
     cleaned = clean_user_text(mangled)
     assert cleaned.startswith("Thiết kế căn hộ")

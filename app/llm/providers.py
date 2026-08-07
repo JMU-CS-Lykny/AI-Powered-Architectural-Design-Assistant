@@ -50,9 +50,7 @@ class MockLLM(BaseLLM):
                 "Create open kitchen-living adjacency",
                 "Preserve egress paths through door connections",
                 "Validate overlaps with the geometry engine",
-            ] + (
-                ["Target bedroom count from requirements"] if has_bedrooms else []
-            )
+            ] + (["Target bedroom count from requirements"] if has_bedrooms else [])
         elif has_bedrooms and has_lighting:
             plan = (
                 "Plan: Provide the target bedroom count within the stated area, "

@@ -220,9 +220,7 @@ class AgentWorkflow:
                 return current  # type: ignore[return-value]
             current = _merge(current, dict(validation_agent(current)))  # type: ignore[arg-type]
             current = _merge(current, dict(export_agent(current)))  # type: ignore[arg-type]
-            failed = any(
-                (t.get("status") == STATUS_ERROR) for t in (current.get("trace") or [])
-            )
+            failed = any((t.get("status") == STATUS_ERROR) for t in (current.get("trace") or []))
             emit_step(
                 "Pipeline",
                 STATUS_ERROR if failed else STATUS_OK,

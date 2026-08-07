@@ -32,14 +32,17 @@ def tool_run_vision(image_path: str) -> dict[str, Any]:
         cv2.rectangle(image, (300, 220), (560, 360), (170, 170, 170), -1)
 
     vision = VisionFactory.create()
+    # OCR first so door/car/furniture detectors can use labels
+    ocr = vision.ocr(image)
+    vision.door.set_ocr_texts(ocr)
+    vision.car.set_ocr_texts(ocr)
+    vision.pool.set_ocr_texts(ocr)
+    vision.furniture.set_ocr_texts(ocr)
+
     rooms = [d.model_dump() for d in vision.room(image)]
     walls = [d.model_dump() for d in vision.wall(image)]
     doors = [d.model_dump() for d in vision.door(image)]
     windows = [d.model_dump() for d in vision.window(image)]
-    ocr = vision.ocr(image)
-    vision.car.set_ocr_texts(ocr)
-    vision.pool.set_ocr_texts(ocr)
-    vision.furniture.set_ocr_texts(ocr)
     cars = [d.model_dump() for d in vision.car(image)]
     pools = [d.model_dump() for d in vision.pool(image)]
     furniture = [d.model_dump() for d in vision.furniture(image)]

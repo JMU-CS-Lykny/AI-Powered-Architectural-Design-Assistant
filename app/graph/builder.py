@@ -32,12 +32,40 @@ ROOM_OCR_VOCAB = (
     "garage",
     "balcony",
     "garden",
+    "porch",
     "passage",
     "corridor",
+    "hallway",
     "study",
     "void",
     "wardrobe",
+    "dressing",
+    "laundry",
+    "pantry",
+    "foyer",
+    "entry",
+    "mudroom",
+    "closet",
+    "office",
     "stair",
+    "under stairs",
+)
+
+# Amenity / opening words that must not create room nodes
+_NON_ROOM_OCR = frozenset(
+    {
+        "sofa",
+        "couch",
+        "bed",
+        "car",
+        "table",
+        "chair",
+        "tv",
+        "door",
+        "window",
+        "entrance",
+        "portal",
+    }
 )
 
 
@@ -75,6 +103,7 @@ class SceneGraphBuilder:
         self._add_nodes(g, pools or [], "pool")
         self._add_nodes(g, furniture or [], "furniture")
         self._attach_ocr_labels(g, ocr_texts)
+        self._seed_rooms_from_ocr(g, ocr_texts)
 
         self._add_contains_edges(g)
         self._add_adjacent_edges(g)
@@ -105,17 +134,20 @@ class SceneGraphBuilder:
                 area=det.bbox.width * det.bbox.height,
             )
 
+    def _is_room_ocr(self, text: str) -> bool:
+        lower = text.strip().lower()
+        if not lower or lower in _NON_ROOM_OCR:
+            return False
+        return any(v in lower for v in ROOM_OCR_VOCAB)
+
     def _attach_ocr_labels(self, g: nx.Graph, ocr_texts: list[dict[str, Any]]) -> None:
         """Attach room-name OCR to containing rooms (skip furniture/car tokens)."""
         room_nodes = [n for n, d in g.nodes(data=True) if d.get("type") == "room"]
         for ocr in ocr_texts:
             text = str(ocr.get("text", "")).strip()
+            if not self._is_room_ocr(text):
+                continue
             lower = text.lower()
-            if not text or not any(v in lower for v in ROOM_OCR_VOCAB):
-                continue
-            # Skip pure amenity words that are not rooms
-            if lower in {"sofa", "couch", "bed", "car", "table", "chair", "tv"}:
-                continue
             bbox = ocr.get("bbox", [0, 0, 0, 0])
             if len(bbox) < 4:
                 continue
@@ -127,7 +159,7 @@ class SceneGraphBuilder:
                 inside = rb["x1"] <= ox <= rb["x2"] and rb["y1"] <= oy <= rb["y2"]
                 d = float(np.hypot(g.nodes[nid]["cx"] - ox, g.nodes[nid]["cy"] - oy))
                 score = d * (0.25 if inside else 1.0)
-                max_d = max(rb["x2"] - rb["x1"], rb["y2"] - rb["y1"]) * 0.75
+                max_d = max(rb["x2"] - rb["x1"], rb["y2"] - rb["y1"]) * 0.85
                 if not inside and d > max_d:
                     continue
                 if score < best_d:
@@ -137,8 +169,19 @@ class SceneGraphBuilder:
             prev = str(g.nodes[best].get("label", ""))
             prev_conf = float(g.nodes[best].get("ocr_confidence", 0) or 0)
             new_conf = float(ocr.get("confidence", 0) or 0)
-            # Prefer bedroom/kitchen/living over generic passage when already labeled
-            priority = ("bedroom", "kitchen", "living", "lounge", "dining", "toilet", "parking")
+            priority = (
+                "bedroom",
+                "kitchen",
+                "living",
+                "lounge",
+                "dining",
+                "toilet",
+                "bathroom",
+                "parking",
+                "porch",
+                "laundry",
+                "dressing",
+            )
             prev_pri = next((i for i, p in enumerate(priority) if p in prev.lower()), 99)
             new_pri = next((i for i, p in enumerate(priority) if p in lower), 99)
             if prev_pri < new_pri and prev_conf >= 0.5:
@@ -147,6 +190,78 @@ class SceneGraphBuilder:
                 continue
             g.nodes[best]["label"] = text.title() if text.isupper() else text
             g.nodes[best]["ocr_confidence"] = new_conf
+
+    @staticmethod
+    def _label_used(lower: str, used_labels: set[str]) -> bool:
+        """True if this room name (or close variant) is already on the graph."""
+        for used in used_labels:
+            if lower == used:
+                return True
+            if len(lower) >= 4 and len(used) >= 4 and (lower in used or used in lower):
+                return True
+        return False
+
+    def _seed_rooms_from_ocr(self, g: nx.Graph, ocr_texts: list[dict[str, Any]]) -> None:
+        """Create room nodes for OCR labels missing from geometry (open-plan safe)."""
+        room_nodes = [n for n, d in g.nodes(data=True) if d.get("type") == "room"]
+        used_labels: set[str] = set()
+        for nid in room_nodes:
+            used_labels.add(str(g.nodes[nid].get("label", "")).strip().lower())
+
+        idx = 0
+        for ocr in ocr_texts:
+            text = str(ocr.get("text", "")).strip()
+            if not self._is_room_ocr(text):
+                continue
+            lower = text.lower()
+            if self._label_used(lower, used_labels):
+                continue
+            bbox = ocr.get("bbox") or [0, 0, 0, 0]
+            if len(bbox) < 4:
+                continue
+            x1, y1, x2, y2 = map(float, bbox[:4])
+            ox, oy = (x1 + x2) / 2, (y1 + y2) / 2
+
+            covering = None
+            for nid in room_nodes:
+                rb = g.nodes[nid]["bbox"]
+                if rb["x1"] <= ox <= rb["x2"] and rb["y1"] <= oy <= rb["y2"]:
+                    covering = nid
+                    break
+            if covering is not None:
+                cover_label = str(g.nodes[covering].get("label", "")).strip().lower()
+                # Generic geometry room → rename instead of stacking duplicates
+                if cover_label.startswith("room_") or cover_label.startswith("space"):
+                    g.nodes[covering]["label"] = text.title() if text.isupper() else text
+                    g.nodes[covering]["ocr_confidence"] = float(ocr.get("confidence", 0.8) or 0.8)
+                    used_labels.add(lower)
+                    used_labels.add(cover_label)
+                    continue
+                # Named open-plan host already has a different identity → still seed
+                # (toilet / dining / porch often sit inside a larger living volume)
+
+            pad_x = max((x2 - x1) * 2.8, 36.0)
+            pad_y = max((y2 - y1) * 3.2, 40.0)
+            rx1, ry1 = ox - pad_x, oy - pad_y
+            rx2, ry2 = ox + pad_x, oy + pad_y
+            node_id = f"room_ocr_{idx}"
+            idx += 1
+            label = text.title() if text.isupper() else text
+            g.add_node(
+                node_id,
+                type="room",
+                label=label,
+                confidence=float(ocr.get("confidence", 0.8) or 0.8),
+                bbox={"x1": rx1, "y1": ry1, "x2": rx2, "y2": ry2},
+                polygon=[[rx1, ry1], [rx2, ry1], [rx2, ry2], [rx1, ry2]],
+                attributes={"source": "ocr_seed"},
+                cx=ox,
+                cy=oy,
+                area=(rx2 - rx1) * (ry2 - ry1),
+                ocr_confidence=float(ocr.get("confidence", 0.8) or 0.8),
+            )
+            room_nodes.append(node_id)
+            used_labels.add(lower)
 
     def _bbox_distance(self, a: dict[str, Any], b: dict[str, Any]) -> float:
         ax1, ay1, ax2, ay2 = a["x1"], a["y1"], a["x2"], a["y2"]

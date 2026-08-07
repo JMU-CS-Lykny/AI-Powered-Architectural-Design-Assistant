@@ -69,15 +69,23 @@ def test_amenity_keywords_ignore_room_labels():
     assert _match_keywords("Car Parking", ("car", "parking"))
 
 
+def _plain_plan_image() -> np.ndarray:
+    """Square plan → MockOCR single-floor labels (room names only, no amenities)."""
+    img = np.ones((400, 400, 3), dtype=np.uint8) * 240
+    cv2.rectangle(img, (30, 30), (180, 180), (200, 200, 200), -1)
+    cv2.rectangle(img, (220, 30), (370, 180), (190, 190, 190), -1)
+    return img
+
+
 def test_furniture_detector_ignores_mock_room_ocr():
-    img = _image()
+    img = _plain_plan_image()
     ocr = MockOCR("mock")(img)
     det = FurnitureDetector(DetectorConfig(model_name="heuristic_furniture_v1"), ocr_texts=ocr)
     assert det(img) == []
 
 
 def test_car_pool_absent_on_plain_plan():
-    img = _image()
+    img = _plain_plan_image()
     ocr = MockOCR("mock")(img)
     cars = CarDetector(DetectorConfig(model_name="heuristic_car_v1"), ocr_texts=ocr)(img)
     pools = PoolDetector(DetectorConfig(model_name="heuristic_pool_v1"), ocr_texts=ocr)(img)

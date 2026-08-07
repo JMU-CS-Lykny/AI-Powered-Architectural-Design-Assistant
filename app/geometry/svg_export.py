@@ -141,7 +141,8 @@ class SVGExporter:
         walls = [
             n
             for n in nodes
-            if n.get("type") == "wall" and _is_thin_wall((n.get("geometry") or {}).get("bbox") or {})
+            if n.get("type") == "wall"
+            and _is_thin_wall((n.get("geometry") or {}).get("bbox") or {})
         ]
         walls.sort(
             key=lambda n: float((n.get("features") or {}).get("area") or 0),

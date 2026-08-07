@@ -21,7 +21,7 @@ class VisionBundle:
 
     room: BaseDetector
     wall: BaseDetector
-    door: BaseDetector
+    door: DoorDetector
     window: BaseDetector
     car: CarDetector
     pool: PoolDetector

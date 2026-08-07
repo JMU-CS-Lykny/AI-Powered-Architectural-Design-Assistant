@@ -1,20 +1,23 @@
-.PHONY: help install install-dev lint format test test-cov run api worker frontend docker-up docker-down docker-build clean
+.PHONY: help install install-dev lint format check precommit-install precommit test test-cov run api worker frontend docker-up docker-down docker-build clean
 
 help:
 	@echo "AI Architectural Design Assistant"
 	@echo ""
-	@echo "  make install       Install core dependencies"
-	@echo "  make install-dev   Install with dev extras"
-	@echo "  make lint          Run ruff + mypy"
-	@echo "  make format        Auto-format with ruff"
-	@echo "  make test          Run pytest"
-	@echo "  make test-cov      Run tests with coverage"
-	@echo "  make api           Start FastAPI (local)"
-	@echo "  make worker        Start Celery worker"
-	@echo "  make frontend      Start Next.js frontend"
-	@echo "  make docker-up     docker compose up --build"
-	@echo "  make docker-down   docker compose down"
-	@echo "  make clean         Remove caches and build artifacts"
+	@echo "  make install            Install core dependencies"
+	@echo "  make install-dev        Install with dev extras + pre-commit hooks"
+	@echo "  make format             Auto-format with ruff"
+	@echo "  make lint               Run ruff check + format --check + mypy"
+	@echo "  make test               Run pytest"
+	@echo "  make check              Lint + test (same gate as pre-commit / CI)"
+	@echo "  make precommit-install  Install git pre-commit hooks"
+	@echo "  make precommit          Run all pre-commit hooks on the repo"
+	@echo "  make test-cov           Run tests with coverage"
+	@echo "  make api                Start FastAPI (local)"
+	@echo "  make worker             Start Celery worker"
+	@echo "  make frontend           Start Next.js frontend"
+	@echo "  make docker-up          docker compose up --build"
+	@echo "  make docker-down        docker compose down"
+	@echo "  make clean              Remove caches and build artifacts"
 
 install:
 	pip install -e .
@@ -24,8 +27,9 @@ install-dev:
 	pre-commit install
 
 lint:
+	ruff format --check app tests
 	ruff check app tests
-	mypy app
+	mypy app --ignore-missing-imports
 
 format:
 	ruff format app tests
@@ -33,6 +37,15 @@ format:
 
 test:
 	pytest tests -q
+
+# Local gate matching GitHub CI lint + test (run before commit / PR)
+check: lint test
+
+precommit-install:
+	pre-commit install
+
+precommit:
+	pre-commit run --all-files
 
 test-cov:
 	pytest tests --cov=app --cov-report=term-missing

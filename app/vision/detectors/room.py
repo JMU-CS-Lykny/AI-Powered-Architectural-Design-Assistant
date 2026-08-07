@@ -8,6 +8,7 @@ import numpy as np
 from app.core.logging import get_logger
 from app.schemas.common import Detection
 from app.vision.base import BaseDetector, DetectorConfig, bbox_from_xyxy
+from app.vision.layout_profile import find_dual_plan_split
 
 logger = get_logger(__name__)
 
@@ -26,7 +27,7 @@ class RoomDetector(BaseDetector):
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
         h, w = gray.shape[:2]
 
-        split = self._find_dual_plan_split(gray)
+        split = find_dual_plan_split(gray)
         if split is not None:
             left = self._detect_single(gray[:, :split], x_offset=0, floor="ground")
             right = self._detect_single(gray[:, split:], x_offset=split, floor="first")
@@ -42,29 +43,6 @@ class RoomDetector(BaseDetector):
             detections = self._fallback_grid(w, h)
         logger.info("rooms_detected", count=len(detections), mode="single")
         return detections
-
-    def _find_dual_plan_split(self, gray: np.ndarray) -> int | None:
-        """Find a vertical white gutter between two floor-plan sheets."""
-        h, w = gray.shape[:2]
-        if w < h * 1.15:
-            return None
-        # Column ink density (walls are dark)
-        _, bw = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-        col = np.mean(bw > 0, axis=0)
-        lo, hi = int(w * 0.35), int(w * 0.65)
-        band = col[lo:hi]
-        if band.size == 0:
-            return None
-        # Prefer lowest-ink column near center
-        idx = int(np.argmin(band)) + lo
-        if float(col[idx]) > 0.12:
-            return None
-        # Require both sides to still contain ink (real plan content)
-        left_ink = float(np.mean(col[: idx - 4])) if idx > 8 else 0.0
-        right_ink = float(np.mean(col[idx + 4 :])) if idx < w - 8 else 0.0
-        if left_ink < 0.04 or right_ink < 0.04:
-            return None
-        return idx
 
     def _detect_single(
         self, gray: np.ndarray, x_offset: int = 0, floor: str = ""
@@ -122,7 +100,9 @@ class RoomDetector(BaseDetector):
         except Exception:  # noqa: BLE001
             labeled = flood
 
-        return self._detections_from_mask(labeled if labeled is not None else flood, h, w, x_offset, floor)
+        return self._detections_from_mask(
+            labeled if labeled is not None else flood, h, w, x_offset, floor
+        )
 
     def _detections_from_markers(
         self,
